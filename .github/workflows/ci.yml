@@ -16,9 +16,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      # Build first: the demo's typecheck resolves @mohanyin/diopter through its built dist.
+      - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
       - run: pnpm size
       - run: pnpm --filter @mohanyin/diopter exec playwright install --with-deps chromium firefox webkit
       - run: pnpm e2e
