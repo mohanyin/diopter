@@ -1,0 +1,147 @@
+.docs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 760px);
+  gap: 40px;
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 28px 24px 80px;
+}
+
+@media (max-width: 760px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-self: start;
+  position: sticky;
+  top: 16px;
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.sidebar a {
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.sidebar a:hover {
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.sidebar a[aria-current="page"] {
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.content {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.content h1 {
+  margin: 0 0 12px;
+  font-size: 34px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.content h2 {
+  margin: 36px 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.content h3 {
+  margin: 24px 0 6px;
+  font-size: 17px;
+}
+
+.content h4 {
+  margin: 20px 0 4px;
+  font-size: 15px;
+}
+
+.content :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  font: 0.86em var(--mono);
+}
+
+.content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 20px;
+  font-size: 14.5px;
+}
+
+.content th,
+.content td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.content th {
+  font-weight: 650;
+}
+
+.content blockquote {
+  margin: 16px 0;
+  padding: 8px 16px;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+}
+
+.codeBlock {
+  position: relative;
+  margin: 14px 0 18px;
+}
+
+.codeBlock pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 13.5px / 1.6 var(--mono);
+}
+
+.copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.copy:hover {
+  color: var(--ink);
+}

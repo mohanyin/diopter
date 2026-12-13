@@ -1,0 +1,76 @@
+import { PresetGallery } from './PresetGallery';
+
+# Presets
+
+Every built-in preset, live. Each lens is drawn at its real size (96 CSS px per inch) over the same sample page:
+text on the left, a 1 px grid and a 2 px checkerboard on the right. Drag a lens, or focus it and use the arrow
+keys.
+
+The numbers come from `computeOptics({ preset })`: paraxial optics at the preset's own height. **Flips at** is the
+height above the page where the image turns upside down; the glass marble is already past it.
+
+<PresetGallery />
+
+## Using a preset
+
+Pass its name, and override any field. Overrides merge over the preset:
+
+```tsx
+<Magnifier preset="plastic-magnifier" placement={{ height: 30 }} material="pmma" />
+```
+
+```ts
+createMagnifier({ preset: 'water-droplet', scope, geometry: { diameter: 16 } });
+```
+
+Presets are plain JSON (`presets` is exported), so a custom one is an object of the same shape:
+
+```ts
+import { createMagnifier, type Preset, presets } from '@mohanyin/diopter';
+
+const magnifyingSheet: Preset = {
+  ...presets['fresnel-sheet'],
+  label: 'Coarse Fresnel sheet',
+  geometry: { ...presets['fresnel-sheet'].geometry, front: { radius: 120, fresnel: { pitch: 2 } } },
+};
+
+createMagnifier({ preset: magnifyingSheet, scope });
+```
+
+The [playground](/)'s **Code** tab writes the snippet for what you see, and downloads or loads presets as
+JSON files. Every field is described in the [API reference](/docs/api#parameters).
+
+## Several lenses on one page
+
+This page runs a lens per card. Each one is a `<MagnifierScope>` with a controlled `<Magnifier>` inside:
+
+- **Small scopes.** Each card's scope is a small box that never scrolls. In Safari, a scope's cost grows with its
+  size, so many small scopes are cheaper than one big one.
+- **`overflow: clip`**, never `hidden`: `hidden` makes a scroll container, and Safari drops the filter on an element
+  that contains one. Nothing inside a scope is fixed, sticky or scrollable.
+- **Mount lenses near the viewport only.** Every lens has its own WebGL context for its reflections, and browsers
+  keep only about 16 alive. Here an `IntersectionObserver` mounts a card's lens as it comes near the viewport and
+  unmounts it when it leaves.
+- **Positions are viewport px.** A lens pinned to a card has to follow the card when the page scrolls: listen for
+  `scroll` and `resize`, and call `setPosition` (or update `x`/`y`) from the card's `getBoundingClientRect()`.
+
+```tsx
+function PinnedLens({ card }: { card: RefObject<HTMLElement | null> }) {
+  const lens = useRef<MagnifierHandle>(null);
+  // Runs after <Magnifier>'s own effect has created the lens.
+  useEffect(() => {
+    const place = () => {
+      const r = card.current?.getBoundingClientRect();
+      if (r) lens.current?.setPosition(r.left + r.width / 2, r.top + r.height / 2);
+    };
+    place();
+    window.addEventListener('scroll', place, { passive: true, capture: true });
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, { capture: true });
+      window.removeEventListener('resize', place);
+    };
+  }, [card]);
+  return <Magnifier ref={lens} preset="jewelers-loupe" interaction="none" />;
+}
+```

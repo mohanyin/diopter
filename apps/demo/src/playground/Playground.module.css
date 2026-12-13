@@ -1,0 +1,240 @@
+/*
+ * Playground layout (04-demo §3): the page never scrolls. The stage fills what the slim bar leaves of one
+ * viewport; the sidebar runs the full height beside it, outside the scope, and only it scrolls.
+ */
+.playground {
+  height: calc(100dvh - var(--header-h));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "bar sidebar"
+    "notice sidebar"
+    "stage sidebar";
+  overflow: clip;
+}
+
+.playground > aside {
+  grid-area: sidebar;
+}
+
+@media (max-width: 820px) {
+  .playground {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) 46dvh;
+    grid-template-areas: "bar" "notice" "stage" "sidebar";
+  }
+
+  .playground > aside {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 7px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--muted);
+}
+
+.linkButton {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.switches {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.segmented {
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  font-size: 13px;
+}
+
+.segmented label {
+  position: relative;
+  padding: 2px 10px;
+  border-radius: 5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  appearance: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.segmented input:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.segmented label:has(input:checked) {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.frameSelect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.frameSelect select {
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.linkNotice {
+  grid-area: notice;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 13px;
+}
+
+.linkNotice ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* Positioned (for the floating bar and the notice) but no z-index, filter or transform: see .stage. */
+.stageWrap {
+  grid-area: stage;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* The scope: no transform, filter, opacity or will-change here or on any ancestor (the library manages them). */
+.stage {
+  position: relative;
+  height: 100%;
+  overflow: clip;
+  background: #fff;
+  font-family: var(--sans);
+}
+
+/*
+ * The background picker: a pill floating over the stage's bottom edge. It's a sibling of the scope, not inside
+ * it, so pointing at it doesn't move the lens, and its z-index sits above the lens's (2147483000) so the glass
+ * slides under it. Centred with margins, not a transform, so it never becomes a containing block for anything.
+ */
+.floating {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  z-index: 2147483600;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin-inline: auto;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 8%),
+    0 8px 24px rgb(0 0 0 / 16%);
+  font-size: 13px;
+}
+
+.floatingTab {
+  flex: none;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.floatingTab:hover {
+  color: var(--ink);
+  background: var(--panel-2);
+}
+
+.floatingTab[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--panel);
+}
+
+.floatingTab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* A browser that can't draw the lens (or draws it without reflections): over the stage's top edge. */
+.stageNotice {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 2147483600;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+}

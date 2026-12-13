@@ -1,0 +1,175 @@
+import { MapFigure, RayFigure } from '../viz/figures';
+
+# How it works
+
+Diopter never redraws the page. It works out, once per lens shape, where each point of the glass looks on the
+page, and hands that to the browser as an SVG filter that moves the page's own pixels. A CSS layer under the lens
+adds its shadow, and a small WebGL canvas on top adds the reflections. Moving the lens costs almost nothing;
+changing its shape or height rebuilds a few images.
+
+The pipeline, in order:
+
+1. [Trace rays](#1-trace-rays-through-the-lens) through a cross-section of the lens.
+2. Store the result in [one radial table](#2-one-table-for-the-whole-lens).
+3. Turn the table into [displacement maps](#3-displacement-maps).
+4. Move the page's pixels with [the SVG filter](#4-the-svg-filter).
+5. [Tint and mask](#5-tint-and-mask-the-t-map) the result with the T map.
+6. [Soften the rim](#6-softness-at-the-rim) like a real eye would see it.
+7. Draw the [shadow and caustic](#7-shadow-and-caustic) under the lens.
+8. Add the [reflections](#8-reflections) in WebGL.
+
+The figures below are live: pick a lens or change its height and they update. The same tools are in the
+playground's sidebar: the ray diagram tops the **Parameters** tab, and the maps are in **Debug**.
+
+## 1. Trace rays through the lens
+
+The viewer is treated as far away, looking straight down. For each distance from the axis, one ray per colour
+(red 656 nm, green 588 nm, blue 486 nm) comes straight down, bends at the front face (Snell's law, with each
+colour's refractive index worked out from the material's index and Abbe number), crosses the glass and leaves
+through the back face. Or it doesn't: it can hit the rim's wall, or reflect back inside the glass (total internal
+reflection). Every surface is real geometry, including the rounded or bevelled rim and Fresnel rings.
+
+Below the lens a ray travels in a straight line, so where it lands is a straight-line function of the height:
+**offset + slope × height**. The trace itself doesn't depend on the height. Changing the height only re-evaluates
+that line.
+
+<RayFigure />
+
+Each green line is one ray. Where it lands on the page is what that point of the glass shows. When the rays cross
+the axis before they reach the page, the image is upside down. The height where that starts is the **flip
+height** (F): the focal point, measured from the lens's lowest point. The readouts (focal length, power,
+magnification, flip height) come from paraxial optics, a 2 × 2 matrix of the two surfaces and the glass between
+them. The dashed lines show where the rays would go if the page weren't there.
+
+The outer rays don't land where the inner ones do (spherical aberration), and red, green and blue land in
+slightly different places (dispersion). Both are part of the trace, so both show in the lens.
+
+## 2. One table for the whole lens
+
+A round lens is the same in every direction, so one trace along a radius describes all of it. The tracer samples
+1024 radii, three colours each, and keeps a table (the LUT) with, per sample:
+
+- the offset and slope, per colour (where the ray lands at any height);
+- the glass the ray crosses (for absorption);
+- the light that gets through: absorption (Beer–Lambert) times the reflection losses at both faces (Fresnel),
+  and zero where no light reaches the page;
+- whether the ray is lost to total internal reflection or the rim;
+- the slope of the front surface (for the reflections).
+
+It takes well under a millisecond, and it's rebuilt only when the shape or the material changes. Every layer
+below reads this same table, which is why the reflected rim lines up with the refracted one.
+
+## 3. Displacement maps
+
+The filter needs to know, for each device pixel of the lens, how far to move. So the table is drawn out into
+square images centred on the lens: for each colour, one map for the x offset and one for the y offset.
+
+Each map holds one number per pixel in its **alpha** channel: a byte from 0 to 255, where 128 means "don't move"
+and the ends mean the largest offset for that colour. Alpha, because browsers colour-manage an image's red, green
+and blue on wide-gamut screens but never touch its alpha, and a displacement that shifts with the screen's colour
+profile would tear the image. Outside the disc the offsets are continued rather than set to zero: the mask hides
+them, but the blur and the precision pass read a few pixels past the rim.
+
+<MapFigure kinds={['displacement', 'thickness']} />
+
+The displacement picture shows the green channel's offset as one image (x in red, y in green, around grey). The
+lens's real maps are six separate alpha planes, but they hold the same field.
+
+## 4. The SVG filter
+
+The refraction is an SVG filter with one fixed shape. `feDisplacementMap` moves each pixel of its input by the
+amount a map says. Per colour, an x pass, a y pass and a fine pass run, then only that colour's channel is kept.
+The three channels are added back together, so red, green and blue can land in slightly different places: the
+colour fringes of a real lens.
+
+```text
+for red, green and blue:
+  x map    → move the page sideways
+  y map    → move it up or down
+  fine map → correct each pixel exactly (once the lens is still)
+  keep only this colour's channel
+add the three channels back together
+multiply by the T map: tint and cut the disc    (section 5)
+draw over the page
+then: mix in a blurred copy, by the S map       (section 6)
+```
+
+Changing the precision, quality or blur only changes attributes. The graph is never rebuilt.
+
+**Where the page comes from.** In Chromium the filter is a `backdrop-filter` on the lens element, so it bends
+whatever is behind it. Firefox and Safari don't support SVG filters as backdrop filters, so they put the filter
+on a scope element that wraps the content (scope mode), with the filter's regions moved along with the lens. See
+[Browser support](/docs/browsers).
+
+**Precision.** An 8-bit map can only move pixels in steps of 1/255 of its range (twice its largest offset). When
+that step is coarser than a device pixel, a second, fine map is solved that corrects every pixel to the exact whole-pixel
+offset. It runs in a worker once the lens has been still for 150 ms, and it's switched off while anything changes.
+
+## 5. Tint and mask: the T map
+
+After the displacement, the image is multiplied by one more map: the **T map**. Its red, green and blue are the
+light that gets through the glass; its alpha is the lens's disc, anti-aliased. One multiply both tints the glass
+and cuts it to a circle. Where no light reaches the page, near a steep rim, the transmission is zero and the glass
+turns black, which is what a real rounded rim looks like.
+
+<MapFigure kinds={['transmission']} />
+
+The debug layers work here: `rendering.layers.tint: false` clears the tint, and `refraction: false` blackens the
+glass so the reflections show alone.
+
+## 6. Softness at the rim
+
+A ray trace is a pinhole camera: every zone of the lens comes out sharp. An eye isn't a pinhole. It focuses on the
+image in the middle of the lens, and zones that magnify differently form their image at a different depth, so
+they're out of focus. That's why photos of real magnifiers blur towards the rim, where the colours split.
+
+Diopter imitates this. It blurs a copy of the refracted image and mixes it in by a softness map (S). S comes
+from a model eye, a 6 mm pupil 350 mm away: the blur of each zone grows with how far its image sits from the
+middle's. Zones that squeeze the page, like a rounded rim, get some blur too, so they don't alias.
+
+Where the blur happens matters. Inside the filter, a second reader of the refracted image makes the browser run
+every displacement pass twice, doubling the cost of each frame. So in Chromium the blur is its own layer over the
+lens: a `backdrop-filter: blur()` masked by S, which blurs the finished image and costs about as much as one small
+blur, so it stays on while the lens moves. Firefox mixes it inside the filter, only once the lens is still.
+Safari skips it.
+
+## 7. Shadow and caustic
+
+Under a light, a lens throws a shadow ring and a bright spot of focused light on the page. Diopter traces it
+instead of guessing. Light falling straight down through the lens follows the viewing rays in reverse, so the ring
+of glass at each radius lands at a known distance from the centre. Adding up where each ring's light lands gives
+how bright the page is at each distance: the focused spot, the dark ring its light was taken from, bright rings
+from the rim and the dark band behind a rounded edge.
+
+That profile is blurred by the light's size (the penumbra), filled in by the other lights and the room, and drawn
+as two CSS radial gradients under the lens, one darkening and one brightening, shifted away from the main light.
+Since it sits under the lens, the lens refracts its own shadow.
+
+## 8. Reflections
+
+The last layer is a small WebGL2 canvas over the lens, blended with `mix-blend-mode: screen`, so black adds
+nothing. It reflects the environment (a simple room and its lights) off the front surface, using the surface
+directions from the same table (the normals map below) and the Fresnel reflectance. Depending on the quality it
+adds the back surface's reflection seen through the glass, the bright total internal reflection at the rim,
+glints on Fresnel ring seams, and surface wear: scratches light up only when a light lines up across them, and
+dust catches light from everywhere.
+
+<MapFigure kinds={['normals']} />
+
+The canvas draws on demand, once per change, not every frame. Directional lights are infinitely far away, so
+moving the lens just moves the canvas. Positional lights hang over the viewport, so their reflection slides
+across the glass as the lens moves, and the canvas redraws then.
+
+## What each change costs
+
+Each image remembers what it was built from, and only what changed is rebuilt.
+
+| Change | What's redone |
+|---|---|
+| Moving the lens | No new maps. The layers move (scope mode also moves the filter's regions); positional lights redraw the reflections, at full quality. |
+| Height | The displacement maps, from the same table (no new trace), and the shadow. |
+| Tint | The T map. |
+| Shape, refractive index, Abbe number | A new trace and table, then every map. |
+| Lights, room | The reflections redraw once; the shadow updates. |
+| Wear | The reflections redraw once. |
+| Quality, screen density | The maps, at the new size. |

@@ -1,0 +1,99 @@
+# Troubleshooting
+
+Find the symptom, then the likely causes in order. In development builds, Diopter prints a `[diopter]` console
+message for most of these; `onUnsupported(reason)` tells you why nothing renders.
+
+## Nothing renders
+
+**In Firefox or Safari, there's no scope.** These browsers can only refract content inside a scope element.
+Wrap the content in `<MagnifierScope>` (React) or pass `scope` (vanilla). Without one, the lens calls
+`onUnsupported('needs-scope')`.
+
+```tsx
+<MagnifierScope>
+  <Article />
+  <Magnifier preset="reading-glass" />
+</MagnifierScope>
+```
+
+**In Chromium, an ancestor is a backdrop root.** A `filter`, `opacity` below 1, `mask`, `clip-path`,
+`mix-blend-mode` or `backdrop-filter` on an ancestor of the lens's container confines the lens to that ancestor's
+content, which can be nothing at all. A fade-in page transition on a layout wrapper does this while it runs. Move
+the effect, or mount the lens elsewhere with `container`. See
+[Chromium's backdrop root](/docs/browsers#chromiums-backdrop-root).
+
+**The Content Security Policy blocks the maps.** The displacement maps load from `blob:` URLs, then `data:` URLs.
+If `img-src` allows neither, the lens unmounts and calls `onUnsupported('csp')`. Add `blob:`:
+
+```text
+img-src 'self' blob:
+```
+
+**It's a test environment.** jsdom and happy-dom don't paint, so the lens stays inert and calls
+`onUnsupported('no-svg-filters')`. That's on purpose: your component tests keep working.
+
+## Blank in Safari (but fine in Chrome)
+
+**There's a scroll container inside the scope.** Safari drops the filter on an element that contains one,
+silently. Look for `overflow: auto`, `overflow: scroll`, and `overflow: hidden` (which also creates a scroll
+container) anywhere inside the scope, including in third-party widgets. Replace `hidden` with `clip`:
+
+```css
+.card {
+  overflow: clip; /* not hidden */
+}
+```
+
+**Fixed or sticky elements live inside the scope.** Move them out of the scope.
+
+**The scope is huge.** Safari's cost grows with the scope's size; on a scope many viewports tall it can fall to a
+few frames per second and leave stale patches as the lens moves. Wrap a smaller region: an article column or a
+product image.
+
+**Contained scrolling.** If your layout scrolls an inner element instead of the page, the scope is (or contains) a
+scroll container. That layout isn't supported in v1.
+
+## The lens is confined to a box
+
+**In Chromium, a backdrop root.** See above: an ancestor with `filter`, `opacity`, `mask`, `clip-path`,
+`mix-blend-mode` or `backdrop-filter`.
+
+**You passed a scope.** Then this is intended: inside a scope, Chromium clips the lens to the scope's box so every
+browser behaves the same. Leave the scope out for whole-page refraction in Chromium only.
+
+## Fixed headers jump or disappear inside the scope
+
+A filter makes the scope the containing block of fixed descendants. Keep fixed elements outside the scope, or, in
+Firefox, opt into mirror mode (`rendering: { mode: 'mirror' }`), which keeps them working.
+
+## The refracted image lags behind scrolling
+
+Scope mode can trail compositor-driven scrolling by a frame. A scope that doesn't scroll with the page, about one
+viewport in size, avoids it.
+
+## The image is upside down, or blows up
+
+That's the physics. A converging lens magnifies more as you raise it, until the object reaches the focal point:
+there the image blows up, and past it the image flips and shrinks. Lower `placement.height`, or use a lens with a
+longer focal length. The [playground](/) shows the focal length and the flip height, and warns when you pass it.
+
+## Colour fringes at the edge
+
+Also physics: glass bends blue light more than red. The Abbe number sets how much (polycarbonate is about 30,
+crown glass 64). Raise `material.abbe`, or pick `achromat`, for a colour-corrected look.
+
+## Changing `rendering.mode` does nothing
+
+The mode is read when the lens is created. With the vanilla API, `destroy()` the lens and create a new one;
+`<Magnifier>` re-creates it for you when the prop changes.
+
+## No reflections
+
+The reflection layer needs WebGL2. Without it, the lens still refracts and `lens.status.overlay` is `false`. In
+development, Diopter prints why (no WebGL2, or the shaders failed to link).
+
+## The image stays a little soft after a change
+
+Right after a parameter changes, the lens shows quick maps; sharper maps follow once the parameters settle. They're
+computed in a worker loaded from your origin (`worker-src 'self'`); if your bundler doesn't ship the worker file
+or your CSP blocks it, they're computed on the main thread instead, which takes longer.

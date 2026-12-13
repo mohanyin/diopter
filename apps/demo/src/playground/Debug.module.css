@@ -1,0 +1,103 @@
+/*
+ * The Debug tab (DEMO-S1): sections stacked in the sidebar, outside the scope, so they may scroll and redraw
+ * freely (04-demo §3).
+ */
+.panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.text {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.text b {
+  font-weight: 650;
+}
+
+.layers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.layers legend {
+  padding: 0 0 8px;
+  font-weight: 650;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.views {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.chip {
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--muted);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+}
+
+.hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.fps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.fpsCanvas {
+  display: block;
+  max-width: 100%;
+}
+
+.maps {
+  grid-template-columns: 1fr 1fr;
+}

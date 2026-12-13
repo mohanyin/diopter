@@ -1,0 +1,172 @@
+import { EnvironmentList, MaterialTable, PresetTable } from './components';
+
+# Getting started
+
+Diopter adds a physically based magnifying glass to a web page. It traces real lens optics (refraction,
+dispersion, Fresnel transmission, total internal reflection), turns them into SVG displacement maps, and draws
+WebGL reflections and a caustic shadow on top. The lens refracts the live page: no screenshots, no canvas copies.
+
+It's a toy and an experiment, not an accessibility tool: realism wins over legibility.
+
+## Install
+
+```sh
+npm install @mohanyin/diopter
+```
+
+React is an optional peer dependency; the React bindings live at `@mohanyin/diopter/react`.
+
+## React
+
+Wrap what the lens may magnify in `<MagnifierScope>` and put a `<Magnifier>` inside it. This works in every
+browser:
+
+```tsx
+import { Magnifier, MagnifierScope } from '@mohanyin/diopter/react';
+
+export function Page() {
+  return (
+    <MagnifierScope>
+      <Article />
+      <Magnifier preset="reading-glass" />
+    </MagnifierScope>
+  );
+}
+```
+
+`<Magnifier>` renders nothing on the server and works in React 18 and 19, StrictMode and the Next.js App Router
+(the entry is marked `"use client"`).
+
+## Vanilla JavaScript
+
+```ts
+import { createMagnifier } from '@mohanyin/diopter';
+
+const lens = createMagnifier({
+  preset: 'reading-glass',
+  scope: document.querySelector('main'), // what the lens may refract
+});
+
+// Later:
+lens.destroy();
+```
+
+`destroy()` removes everything the lens added: its elements, SVG filter, listeners and object URLs.
+
+## The scope
+
+How the lens gets the page's pixels depends on the browser:
+
+- **Chromium** can refract the whole page behind the lens (`backdrop-filter`).
+- **Firefox and Safari** can only refract content inside one element, the **scope** (a `filter` on that element).
+
+With a scope, the lens works everywhere, and in Chromium it's clipped to the scope too, so every browser looks
+the same. Without one, Firefox and Safari render nothing and call `onUnsupported('needs-scope')`.
+
+Scope mode has limits (fixed elements, scroll containers, Safari's cost on large scopes): read
+[Browser support](/docs/browsers) before you pick what to wrap. A non-scrolling area about one viewport in size,
+like the stage of the [playground](/), works best everywhere.
+
+If you only target Chromium, leave out the scope and the lens can refract the whole page:
+
+```tsx
+<Magnifier preset="reading-glass" />
+```
+
+## Presets
+
+Every preset is a starting point. The numbers below are computed live from the library (paraxial optics at the
+preset's height):
+
+<PresetTable />
+
+Override any field; overrides merge over the preset:
+
+```ts
+createMagnifier({
+  preset: 'reading-glass',
+  geometry: { diameter: 80, edge: { type: 'square' } },
+  material: 'sf11', // or { ior: 1.6, abbe: 40 }
+  placement: { height: '2in' },
+  environment: 'desk-lamp',
+});
+```
+
+The same groups are props in React:
+
+```tsx
+<Magnifier preset="jewelers-loupe" geometry={{ diameter: 30 }} placement={{ height: '12mm' }} />
+```
+
+The [playground](/) has a control for every field, and its **Code** tab writes the snippet for what you see, with
+only the fields that differ from the preset.
+
+## Units and values
+
+- Lengths are numbers in millimetres, or strings with a CSS absolute unit: `'40px'`, `'1.5in'`, `'3cm'`.
+- There is no target magnification. Magnification follows from the shape, the material and the height, as with a
+  real lens. Raise a converging lens past its focal point and the image flips.
+- Invalid or impossible values are clamped to the closest valid lens, with a console warning in development.
+  `resolveParams(params)` returns the resolved values and the list of issues, if you want to show them.
+
+Materials:
+
+<MaterialTable />
+
+Environments: <EnvironmentList />. An environment is a set of lights plus a simple room the glass reflects. Pass
+`environment: { lights: [...] }` to light the lens yourself; lights can be directional (at infinity) or
+positional (over the viewport).
+
+## Interaction
+
+- `interaction: 'follow'` (the default): the lens follows the pointer inside the scope (on touch screens, while a
+  finger is down).
+- `interaction: 'drag'`: drag the lens. It's focusable and moves with the arrow keys (Shift for bigger steps).
+- `interaction: 'none'`: move it yourself with `lens.setPosition(x, y)`.
+
+Clicks always pass through the glass. For a controlled lens in React, pass `x` and `y` with `onMove`:
+
+```tsx
+const [pos, setPos] = useState({ x: 300, y: 200 });
+
+<Magnifier preset="glass-marble" x={pos.x} y={pos.y} interaction="drag" onMove={setPos} />;
+```
+
+Anything you render as `<Magnifier>` children moves with the lens: a frame, a handle, a label.
+
+## Letting people dismiss it
+
+The lens is a toy, so make it easy to turn off. In React, unmount it:
+
+```tsx
+const [on, setOn] = useState(true);
+
+useEffect(() => {
+  const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOn(false);
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);
+}, []);
+
+return <MagnifierScope>{children}{on && <Magnifier preset="reading-glass" />}</MagnifierScope>;
+```
+
+
+## Content Security Policy
+
+The displacement maps are generated PNG images loaded from `blob:` URLs (or `data:` URLs if blobs are blocked).
+Sharp maps are computed in a module worker loaded from your own origin, with a main-thread fallback. The minimum
+policy is:
+
+```text
+img-src 'self' blob:; worker-src 'self'
+```
+
+If `img-src` allows neither `blob:` nor `data:`, the lens unmounts and calls `onUnsupported('csp')`. If
+`worker-src` blocks the worker, the maps are computed on the main thread instead. This site is served with a
+strict policy (`default-src 'none'`, no inline scripts or styles) to keep that honest.
+
+## Next
+
+- [Browser support](/docs/browsers): what works where, and scope mode's limits.
+- [Troubleshooting](/docs/troubleshooting): by symptom.
+- [Playground](/): every parameter, live.

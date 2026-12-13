@@ -1,0 +1,32 @@
+[
+  {
+    "id": "fabric",
+    "title": "Close-up of a woven Galway shawl",
+    "author": "LynnMGallagher",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Close_up_of_a_Galway_Shawl_-_Tan.jpg",
+    "width": 5472,
+    "height": 3648
+  },
+  {
+    "id": "city",
+    "title": "Botafogo waterfront at night, Rio de Janeiro",
+    "author": "Wilfredo Rodríguez (Wilfredor)",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Botafogo_waterfront_skyline_reflected_at_night,_Rio_de_Janeiro,_Brazil.jpg",
+    "width": 8256,
+    "height": 5528
+  },
+  {
+    "id": "leaves",
+    "title": "Coleus leaves, Quebec botanical garden",
+    "author": "Wilfredo Rodríguez (Wilfredor)",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Coleus_scutellarioides_(cultivars)_-_Jardin_universitaire_Roger-Van_den_Hende,_Quebec_36.jpg",
+    "width": 8256,
+    "height": 5504
+  }
+]

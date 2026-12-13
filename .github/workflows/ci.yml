@@ -1,0 +1,70 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm size
+      - run: pnpm --filter @mohanyin/diopter exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm e2e
+
+  # The demo and docs site (04-demo §9): unit tests, then the Chromium smoke under vercel.json's CSP.
+  # Its typecheck runs in `check` (pnpm -r typecheck).
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter demo build
+      - run: pnpm --filter demo test
+      - run: pnpm --filter demo exec playwright install --with-deps chromium
+      - run: pnpm --filter demo e2e --project=chromium
+
+  # The React bindings support react >=18 (03-react §5): rerun their tests against React 18.
+  react18:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @mohanyin/diopter add -D react@18 react-dom@18 @types/react@18 @types/react-dom@18
+      - run: pnpm --filter @mohanyin/diopter exec vitest run test/react
+
+  # Installs the packed tarball into Vite and Next.js apps, builds them, and smoke-tests the lens (03-react §5).
+  packed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @mohanyin/diopter exec playwright install --with-deps chromium
+      - run: pnpm packed

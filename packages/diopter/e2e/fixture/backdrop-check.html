@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>backdrop url() check</title>
+    <style>
+      html, body { margin: 0; }
+      #page { position: absolute; inset: 0; background: rgb(255, 255, 255); }
+      #probe {
+        position: fixed; left: 100px; top: 100px; width: 100px; height: 100px;
+        backdrop-filter: url(#invert);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="page"></div>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="invert" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="-1 0 0 0 1  0 -1 0 0 1  0 0 -1 0 1  0 0 0 1 0" />
+      </filter>
+    </svg>
+    <div id="probe"></div>
+  </body>
+</html>

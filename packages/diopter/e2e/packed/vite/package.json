@@ -1,0 +1,9 @@
+{
+  "name": "diopter-packed-vite",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite preview --port 4318 --strictPort --host 127.0.0.1"
+  }
+}

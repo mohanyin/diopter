@@ -1,0 +1,437 @@
+import { LightTable, ParamTable } from './ParamTable';
+
+# API reference
+
+Diopter has three entry points. Every type mentioned here is exported from the main one.
+
+| Import | What |
+| --- | --- |
+| `@mohanyin/diopter` | `createMagnifier`, the built-in data and the pure helpers. Framework-free. |
+| `@mohanyin/diopter/react` | `<Magnifier>` and `<MagnifierScope>`. React 18 or 19, marked `"use client"`. |
+| `@mohanyin/diopter/debug` | `debugMaps`: what the lens computes, as images. A separate entry, so the core bundle doesn't pay for it. |
+
+Lengths are numbers in millimetres, or strings with a CSS absolute unit (`'240px'`, `'1.5in'`, `'3cm'`; 96 CSS px
+per inch). Positions are viewport CSS px of the lens centre. Nothing throws: impossible values are clamped to the
+closest valid lens (with a console warning in development), and unsupported browsers get a callback.
+
+## createMagnifier
+
+```ts
+function createMagnifier(options?: MagnifierOptions): MagnifierInstance;
+
+interface MagnifierOptions extends ParamsInput {
+  scope?: Element | null;
+  container?: HTMLElement | null;
+  position?: Point;
+  interaction?: 'follow' | 'drag' | 'none';
+  onMove?: (p: Point) => boolean | void;
+  onReady?: (status: MagnifierStatus) => void;
+  onUnsupported?: (reason: UnsupportedReason) => void;
+}
+```
+
+Creates a lens and mounts it. Construction is synchronous and cheap; the maps are built on the next animation
+frame. Besides the [lens parameters](#parameters) (`preset`, `geometry`, `material`, `placement`, `environment`,
+`wear`, `rendering`), it takes:
+
+| Option | Default | |
+| --- | --- | --- |
+| `scope` | none | The element whose content the lens may refract. Needed in Firefox and Safari; in Chromium it clips the lens to the element. See [Browser support](/docs/browsers). |
+| `container` | `document.body` | Where the lens's elements are mounted. They're `position: fixed`, so this matters mostly for stacking and for Chromium's [backdrop root](/docs/browsers#chromiums-backdrop-root). |
+| `position` | viewport centre | Starting lens centre, viewport CSS px. |
+| `interaction` | `'follow'` | `'follow'`: follows the pointer inside the scope (touch: while a finger is down). `'drag'`: drag it, or focus it and use the arrow keys (Shift for bigger steps). `'none'`: move it with `setPosition`. |
+| `onMove(p)` | none | Called for every move the interaction proposes. Return `false` to keep the lens where it is and move it yourself (a controlled lens). |
+| `onReady(status)` | none | Called once, when the first refracted frame is in place. |
+| `onUnsupported(reason)` | none | Called when nothing can render: `'needs-scope'` (Firefox or Safari without a scope), `'no-svg-filters'` (a DOM that doesn't paint, such as jsdom) or `'csp'` (`img-src` allows neither `blob:` nor `data:`). The lens is then inert. |
+
+Clicks always pass through the glass.
+
+### The lens
+
+```ts
+interface MagnifierInstance {
+  setPosition(x: number, y: number): void;
+  update(input: ParamsInput): void;
+  setParams(patch: ParamsInput): void;
+  readonly position: Point;
+  readonly optics: DerivedOptics;
+  readonly status: MagnifierStatus;
+  sourcePointAt(x: number, y: number): Point;
+  readonly slot: HTMLElement | null;
+  destroy(): void;
+}
+```
+
+| Member | |
+| --- | --- |
+| `setPosition(x, y)` | Moves the lens centre (viewport CSS px). The hot path: it only moves elements, nothing is recomputed. Call it every frame if you like. |
+| `update(input)` | Replaces all lens parameters with `input`. Fields you leave out fall back to the preset. |
+| `setParams(patch)` | Merges `patch` over the current parameters, as `update(merge(current, patch))`. |
+| `position` | The current lens centre. |
+| `optics` | Paraxial optics of the current lens (`DerivedOptics`, below). |
+| `status` | `{ mode, overlay, precision }`: how the lens samples the page, whether the WebGL reflection layer runs, and whether the maps use the precise two-pass form. |
+| `sourcePointAt(x, y)` | The page point seen through the lens at viewport `(x, y)`, green channel. Outside the glass it returns `(x, y)`. Use it to hit-test what's under the lens. |
+| `slot` | An element that moves with the lens. Put a frame, a handle or a label in it. `null` once destroyed, or when nothing renders. |
+| `destroy()` | Removes everything the lens added: elements, SVG filter, WebGL context, listeners and object URLs. Safe to call twice. |
+
+`update` and `setParams` are diffed: when the resolved parameters don't change, the call does nothing else. Each
+change costs only what it invalidates; moving the lens or changing its height is far cheaper than changing its
+shape or material. `rendering.mode` is read once, at creation: re-create the lens to change it.
+
+```ts
+interface DerivedOptics {
+  focalLengthMm: number;     // effective focal length, green; Infinity for a flat slab
+  diopters: number;          // 1000 / focalLengthMm
+  flipHeightMm: number;      // height above the page at which the image flips
+  magnification: number;     // at the current height; negative = inverted
+  inverted: boolean;
+  centerThicknessMm: number;
+  causticRadiusMm: number;   // the bright disc under the lens
+  causticGain: number;       // its brightness relative to the page
+}
+
+interface MagnifierStatus {
+  mode: 'backdrop' | 'scope' | 'mirror' | 'none';
+  overlay: boolean;
+  precision: 'plain' | 'two-pass';
+}
+```
+
+## React
+
+```tsx
+import { Magnifier, MagnifierScope } from '@mohanyin/diopter/react';
+```
+
+### `<Magnifier>`
+
+```ts
+type MagnifierProps = ParamsInput & {
+  x?: number;
+  y?: number;
+  defaultX?: number;
+  defaultY?: number;
+  interaction?: 'follow' | 'drag' | 'none';
+  container?: HTMLElement | null;
+  onMove?: (p: Point) => void;
+  onReady?: (status: MagnifierStatus) => void;
+  onUnsupported?: (reason: UnsupportedReason) => void;
+  children?: ReactNode;
+};
+```
+
+The lens parameters are props (`preset`, `geometry`, `material`, `placement`, `environment`, `wear`,
+`rendering`). A change is sent to the lens with `update()`; values are compared as data, so inline objects don't
+cause work. Changing the scope, `container`, `interaction` or `rendering.mode` re-creates the lens.
+
+| Prop | |
+| --- | --- |
+| `x`, `y` | Controlled position: the lens centre in viewport CSS px. Give both or neither. With them, `interaction` defaults to `'none'`; to let people move it, set `interaction` and update `x`/`y` from `onMove`. |
+| `defaultX`, `defaultY` | Uncontrolled starting position. Default: the viewport centre. |
+| `interaction` | As in `createMagnifier`. Default `'follow'`, or `'none'` when the position is controlled. |
+| `container` | Where the lens is mounted. Default `document.body`. |
+| `onMove`, `onReady`, `onUnsupported` | As in `createMagnifier`. `onMove` can't cancel: pass `x`/`y` for that. |
+| `children` | Rendered into `lens.slot` with a portal: they move with the lens. |
+
+```tsx
+const [pos, setPos] = useState({ x: 300, y: 200 });
+
+<Magnifier preset="glass-marble" x={pos.x} y={pos.y} interaction="drag" onMove={setPos} />;
+```
+
+`<Magnifier>` renders nothing on the server, and it works in StrictMode. In development it warns when only one of
+`x`/`y` is given, when a controlled lens has an `interaction` but no `onMove`, and when a lens switches between
+controlled and uncontrolled.
+
+Its ref is a handle that stays the same for the component's lifetime. Before the lens mounts (and on the server),
+its methods do nothing and its getters return `null`:
+
+```ts
+interface MagnifierHandle {
+  setPosition(x: number, y: number): void;
+  setParams(patch: ParamsInput): void;  // lasts until the next param-prop change
+  readonly position: Point | null;
+  readonly optics: DerivedOptics | null;
+  readonly status: MagnifierStatus | null;
+  sourcePointAt(x: number, y: number): Point | null;
+  readonly instance: MagnifierInstance | null;  // escape hatch: the core lens
+}
+```
+
+### `<MagnifierScope>`
+
+A `<div>` that every `<Magnifier>` inside it uses as its scope. It takes every `<div>` prop and forwards its ref.
+Wrap what the lens may magnify, and keep it small and non-scrolling: see
+[scope mode's limits](/docs/browsers#scope-modes-limits).
+
+```tsx
+<MagnifierScope className="article">
+  <Article />
+  <Magnifier preset="reading-glass" />
+</MagnifierScope>
+```
+
+## Parameters
+
+```ts
+interface ParamsInput {
+  preset?: PresetName | Preset;            // default 'reading-glass'
+  geometry?: GeometryOverrides;
+  material?: MaterialName | Partial<Material>;
+  placement?: Partial<Placement>;
+  environment?: EnvironmentName | { lights?: Light[]; room?: Partial<Room> };
+  wear?: Partial<Wear>;
+  rendering?: { quality?: Quality; mode?: 'auto' | 'backdrop' | 'scope' | 'mirror'; layers?: Partial<Layers> };
+}
+```
+
+Everything you pass is merged over the preset:
+
+- Names (a preset, material or environment) resolve to their data first.
+- Objects merge field by field: `{ geometry: { diameter: 80 } }` keeps the preset's radii.
+- Union members (`geometry.edge`, a light) and arrays (`environment.lights`) are replaced whole.
+- `null` removes an optional value a preset sets (`material.absorption`, `geometry.front.fresnel`,
+  `geometry.centerThickness`).
+
+A `Preset` is plain JSON: `{ label?, geometry, material, placement, environment, wear? }`, with a complete
+`geometry` and `placement`. See [Presets](/docs/presets) for the built-in ones.
+
+The tables below are generated from the [playground](/)'s controls, so the labels match what you see there. The
+**Values** column gives the controls' ranges: what's comfortable to drag, not hard limits. Core clamps only what's
+impossible (a radius smaller than the lens, an index below 1). **Default** is what a lens gets with no options: the
+`reading-glass` preset and the default rendering.
+
+### Material
+
+<ParamTable group="Material" />
+
+Materials by name: `water`, `fused-silica`, `pmma`, `bk7`, `polycarbonate`, `sapphire`, `sf11`, `diamond`,
+`achromat` (a colour-corrected loupe, modelled as one element with a high effective Abbe number). Their values are
+on the [getting started](/docs#units-and-values) page.
+
+### Surface wear
+
+<ParamTable group="Surface wear" />
+
+`wear` adds surface wear to the glass: fine polishing `scratches` and `dust` specks, each from 0 (pristine, the
+default) to 1. The reflection layer draws them, so they show where light catches them: near the reflected lights
+and the bright rim, not evenly over the glass. Like the other groups, `wear` merges field by field over the preset's
+(of the built-in presets, only `plastic-magnifier` ships with a little).
+
+```ts
+createMagnifier({
+  preset: 'reading-glass',
+  scope,
+  wear: { scratches: 0.4, dust: 0.2 },
+});
+```
+
+### Geometry
+
+<ParamTable group="Geometry" />
+
+A biconvex lens has two positive radii; a plano-convex one has one `'flat'` side. The centre thickness is the
+edge thickness plus both sags. With `centerThickness` set, both curvatures are scaled so the centre is that thick.
+
+### Placement
+
+<ParamTable group="Placement" />
+
+There is no target magnification. It follows from the shape, the material and the height, as with a real lens:
+`lens.optics` and `computeOptics` tell you what you get.
+
+### Environment
+
+<ParamTable group="Environment" />
+
+Built-in environments: `studio`, `window`, `desk-lamp`, `ring-light`, all directional lights plus a room. Every
+built-in light is top-down, 80–90° above the horizon, so it reflects off the face and the shadow falls almost
+straight under the lens.
+
+#### Lights
+
+```ts
+type Light =
+  | { type: 'directional'; azimuthDeg: number; elevationDeg: number; sizeDeg: number;
+      shape: 'softbox' | 'window' | 'ring' | 'bulb'; intensity: number; color?: string }
+  | { type: 'positional'; x: number | `${number}%`; y: number | `${number}%`; height: Length; size: Length;
+      shape: 'softbox' | 'window' | 'ring' | 'bulb'; intensity: number; color?: string };
+```
+
+A directional light sits at infinity, so it looks the same wherever the lens is:
+
+<LightTable type="directional" />
+
+A positional light hangs over a point of the viewport, so its reflection moves across the glass as the lens moves:
+
+<LightTable type="positional" />
+
+Glass reflects about 4% per face, so a softbox reads as a faint haze and a small bright lamp as a pinpoint. The face
+of a lens seen from above reflects about ±37° around the zenith: lights lower than about 50° show only in the rim.
+
+### Rendering
+
+<ParamTable group="Rendering" />
+
+**Quality.** `'high'` (the default) draws everything. `'medium'` drops the back-surface reflection. `'low'` also
+drops the blur, the rim supersampling and the total internal reflection in the rim, and uses single-pass maps.
+In Safari's scope mode the frame rate depends on the scope's size far more than on the tier.
+
+**Mode.** `'auto'` (the default) picks backdrop mode in Chromium and scope mode elsewhere. `'backdrop'` and
+`'scope'` force one; `'mirror'` is Firefox's opt-in mode. See [Browser support](/docs/browsers).
+
+**Layers.** `rendering.layers` switches the lens's layers on and off, for debug views and for "reflections only"
+looks. All four are on by default, and the object is merged field by field: `{ shadow: false }` turns off only the
+shadow.
+
+- `refraction`: the refracted page. Off, the glass is black, so the other layers show alone.
+- `tint`: absorption and Fresnel losses through the glass. Off, the glass passes all light.
+- `shadow`: the shadow and the caustic on the page.
+- `reflections`: the WebGL layer: reflections, glints, the rim's total internal reflection, scratches and dust.
+
+```tsx
+// Only what the glass reflects, on black:
+<Magnifier preset="reading-glass" rendering={{ layers: { refraction: false, shadow: false } }} />
+```
+
+The playground's **Debug → Layers** panel drives the same option.
+
+## Utilities
+
+Pure functions and data from `@mohanyin/diopter`. All of them are safe to call on the server.
+
+### `computeOptics(params)`
+
+```ts
+function computeOptics(input?: ParamsInput): DerivedOptics;
+```
+
+The lens's paraxial optics without mounting anything: focal length, power, magnification at its height, flip
+height. Same input as `createMagnifier`.
+
+```ts
+computeOptics({ preset: 'reading-glass', placement: { height: 100 } }).magnification; // ≈ 5.5
+```
+
+### `traceMeridional(params, { rays })`
+
+```ts
+function traceMeridional(input?: ParamsInput, opts?: { rays: number }): MeridionalTrace;
+
+interface MeridionalTrace {
+  profile: { r: number; zFront: number; zBack: number }[];
+  rays: { channel: 0 | 1 | 2; points: [number, number][] }[];
+}
+```
+
+A cross-section of the lens and a fan of traced rays, in mm, for ray diagrams. `z` points up, with 0 at the lens's
+lowest point and the page at `z = −height`. `profile` covers `r` from 0 to the radius (mirror it for the other
+side). `rays` holds `rays` vertical rays across the full diameter for each colour channel (0 = red, 1 = green,
+2 = blue); `r < 0` is the far side of the axis. Default: 15 rays. [How it works](/docs/how-it-works) draws one live.
+
+### `detectSupport()`
+
+```ts
+function detectSupport(): {
+  engine: 'chromium' | 'firefox' | 'webkit' | 'unknown';
+  backdrop: boolean;  // whole-page refraction (Chromium only)
+  scope: boolean;     // refraction inside a scope (every engine with SVG filters)
+  mirror: boolean;    // Firefox's -moz-element() mirror mode
+  webgl2: boolean;    // the reflection layer
+};
+```
+
+What this browser can do. On the server: `engine: 'unknown'` and every flag `false`.
+
+### `resolveParams(params)`
+
+```ts
+function resolveParams(input: ParamsInput): { params: ResolvedParams; issues: ParamIssue[] };
+
+interface ParamIssue { path: string; message: string }
+```
+
+Runs the merge and the validation the lens runs, and returns the result with every value that was clamped or
+replaced, e.g. `{ path: 'material.ior', message: '9 clamped to 3' }`. The playground uses it to check shared links.
+The resolved params are in millimetres with names expanded; their exact shape is internal.
+
+### `presets`, `materials`, `environments`
+
+```ts
+const presets: Record<PresetName, Preset>;
+const materials: Record<MaterialName, Material>;
+const environments: Record<EnvironmentName, Environment>;
+```
+
+The built-in data, as plain objects. Spread one to start a custom preset:
+
+```ts
+import { presets, type Preset } from '@mohanyin/diopter';
+
+const thick: Preset = {
+  ...presets['reading-glass'],
+  label: 'Thick reading glass',
+  geometry: { ...presets['reading-glass'].geometry, edgeThickness: 10 },
+};
+createMagnifier({ preset: thick, scope });
+```
+
+## Debug: `@mohanyin/diopter/debug`
+
+```ts
+import { debugMaps } from '@mohanyin/diopter/debug';
+
+function debugMaps(input?: ParamsInput, options?: { size?: number }): DebugMaps;
+
+interface DebugMaps {
+  displacement: DebugImage;   // where each point of the glass looks on the page
+  maxDisplacementPx: number;
+  thickness: DebugImage;      // glass the ray passes through, black → white
+  maxThicknessMm: number;
+  normals: DebugImage;        // front-surface normal map
+  transmission: DebugImage;   // light that gets through, per channel
+}
+
+interface DebugImage { width: number; height: number; data: Uint8ClampedArray }
+```
+
+What the lens computes, as square RGBA images (`size` px a side, default 256, rows top to bottom) covering the
+lens. Pixels outside the glass are transparent. It's pure and needs no DOM, so it runs on the server and in
+workers.
+
+- `displacement`: the offset to the page point each pixel shows, green channel, at the current height. Red is x
+  and green is y, around 128 (right and down are above 128), scaled so the largest offset reaches 0 or 255
+  (`maxDisplacementPx`). Blue is 255 where light doesn't reach the page (total internal reflection): the lens
+  shows black there.
+- `thickness`: the glass the green ray crosses, black = none, white = `maxThicknessMm`.
+- `normals`: front-surface normals, RGB = (n + 1) / 2, with x right, y up and z towards the viewer.
+- `transmission`: the share of light that gets through, per channel (absorption and Fresnel losses).
+
+```ts
+const maps = debugMaps({ preset: 'jewelers-loupe' }, { size: 256 });
+const { width, height, data } = maps.displacement;
+canvas.width = width;
+canvas.height = height;
+canvas.getContext('2d')!.putImageData(new ImageData(data, width, height), 0, 0);
+```
+
+## Types
+
+```ts
+type Length = number | `${number}${'px' | 'mm' | 'cm' | 'in' | 'pt' | 'pc' | 'Q'}`;  // number = mm
+type Point = { x: number; y: number };                                            // viewport CSS px
+type PresetName = 'reading-glass' | 'jewelers-loupe' | 'plastic-magnifier' | 'fresnel-sheet'
+                | 'water-droplet' | 'glass-marble' | 'liquid-glass';
+type MaterialName = 'water' | 'fused-silica' | 'pmma' | 'bk7' | 'polycarbonate' | 'sapphire'
+                  | 'sf11' | 'diamond' | 'achromat';
+type EnvironmentName = 'studio' | 'window' | 'desk-lamp' | 'ring-light';
+type Mode = 'backdrop' | 'scope' | 'mirror' | 'none';
+type UnsupportedReason = 'needs-scope' | 'no-svg-filters' | 'csp';
+type Quality = 'low' | 'medium' | 'high';
+
+interface Layers { refraction: boolean; tint: boolean; shadow: boolean; reflections: boolean }
+interface Wear { scratches: number; dust: number }  // 0…1
+```
+
+Optional properties are typed `?: T | undefined`, and `scope` and `container` accept `null`, so the types work with
+`exactOptionalPropertyTypes` and React refs.

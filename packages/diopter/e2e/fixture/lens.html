@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>diopter lens fixture</title>
+    <style>
+      html, body { margin: 0; background: #fff; font: 16px/1.4 Georgia, serif; }
+      /* Calibration: 1 px black vertical lines every 8 CSS px across the whole page. */
+      #page {
+        position: absolute; inset: 0;
+        background: repeating-linear-gradient(90deg, #000 0 1px, #fff 1px 8px);
+      }
+      #page.text { background: #fff; padding: 24px; }
+      #page.tall { bottom: auto; height: 2400px; }
+      /* ?scope=1: the scope carries its own calibration lines (in phase with the page's: x ≡ 0 mod 8), so its
+         filter has something to refract. */
+      #scope, [data-scope] {
+        position: absolute; left: 100px; top: 100px; width: 600px; height: 400px; overflow: clip;
+        background: repeating-linear-gradient(90deg, #000 0 1px, #fff 1px 8px) 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="page"></div>
+    <script>
+      // Instrumentation for leak tests: count object URLs and window listeners created by the library.
+      (() => {
+        const live = new Set();
+        const create = URL.createObjectURL.bind(URL);
+        const revoke = URL.revokeObjectURL.bind(URL);
+        URL.createObjectURL = (o) => { const u = create(o); live.add(u); window.__urlsCreated = (window.__urlsCreated || 0) + 1; return u; };
+        URL.revokeObjectURL = (u) => { live.delete(u); revoke(u); };
+        window.__liveUrls = () => live.size;
+        let listeners = 0;
+        const add = window.addEventListener.bind(window);
+        const remove = window.removeEventListener.bind(window);
+        window.addEventListener = (...a) => { listeners++; return add(...a); };
+        window.removeEventListener = (...a) => { listeners--; return remove(...a); };
+        window.__windowListeners = () => listeners;
+      })();
+    </script>
+    <script type="module" src="./lens.ts"></script>
+  </body>
+</html>

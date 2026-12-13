@@ -1,0 +1,285 @@
+/*
+ * The sidebar (04-demo §3): full height beside the stage, outside the scope. Tabs on top; the shown panel fills
+ * the rest. The Parameters panel pins the ray diagram (after Lightroom's histogram) and scrolls the list under it;
+ * Debug and Code scroll as a whole.
+ */
+.sidebar {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 8px 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  position: relative;
+  flex: 1;
+  padding: 6px 8px 9px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.loading {
+  margin: 0;
+  padding: 14px;
+  color: var(--muted);
+}
+
+/* ── Ray diagram panel (Lightroom's histogram) ── */
+.rayPanel {
+  flex: none;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rayPanel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+  list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rayPanel > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Lightroom's disclosure triangle: on the right, pointing down when open. */
+.rayPanel > summary::after {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  transition: transform 0.15s;
+}
+
+.rayPanel:not([open]) > summary {
+  padding-bottom: 2px;
+}
+
+.rayPanel:not([open]) > summary::after {
+  transform: rotate(90deg);
+}
+
+.rayPanel > summary:hover {
+  color: var(--ink);
+}
+
+.well {
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--well);
+  color: #a3a3a3;
+}
+
+.bench {
+  position: relative;
+  height: 150px;
+}
+
+.flag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  color: #e6e6e6;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.flagWarn {
+  background: rgb(255 92 80 / 22%);
+  color: #ffb4ab;
+}
+
+/* The exposure-details row under Lightroom's histogram: small, grey, spread across. */
+.readouts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  padding: 6px 10px 7px;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.readouts b {
+  color: #ececec;
+  font-weight: 600;
+}
+
+/* ── Shared bits for the Debug and Code panels ── */
+.section {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--muted);
+}
+
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.primary:hover {
+  border-color: var(--accent);
+  filter: brightness(1.08);
+}
+
+.segmented {
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+}
+
+.segmented label {
+  position: relative;
+  padding: 2px 9px;
+  border-radius: 5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  appearance: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.segmented input:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.segmented label:has(input:checked) {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* ── Code ── */
+.code {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.codeBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.snippet {
+  margin: 0;
+  padding: 12px 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--code-bg);
+  font: 12px / 1.55 var(--mono);
+  tab-size: 2;
+}
+
+.copyRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.copyRow .button {
+  flex: none;
+}

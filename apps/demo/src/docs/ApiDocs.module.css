@@ -1,0 +1,47 @@
+/* Parameter tables on /docs/api (ParamTable.tsx). Base table styles come from Docs.module.css (.content table). */
+
+.tableWrap {
+  overflow-x: auto;
+  margin: 12px 0 20px;
+}
+
+.tableWrap .params {
+  margin: 0;
+  min-width: 620px;
+  font-size: 14px;
+}
+
+.colField {
+  width: 27%;
+}
+
+.colValues {
+  width: 29%;
+}
+
+.colDefault {
+  width: 13%;
+}
+
+.path {
+  white-space: nowrap;
+}
+
+.label {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.value + .value {
+  margin-top: 3px;
+}
+
+.member {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+}

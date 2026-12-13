@@ -1,0 +1,104 @@
+/*
+ * The demo's lens frames (Frame.tsx), sized from the slot's --diopter-diameter. Masks and gradients here are on
+ * the frame's own elements, siblings of the refracting lens element, never its ancestors (04-demo §3).
+ */
+.frame {
+  --d: var(--diopter-diameter, 200px);
+  --ring: max(6px, calc(var(--d) * 0.075));
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.chrome {
+  --ring: max(5px, calc(var(--d) * 0.05));
+}
+
+/* The ring: a disc with its middle cut out, its inner edge on the glass's edge. */
+.ring {
+  position: absolute;
+  inset: calc(-1 * var(--ring));
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--ring)),
+    #000 calc(100% - var(--ring) + 0.75px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--ring)),
+    #000 calc(100% - var(--ring) + 0.75px)
+  );
+}
+
+.black .ring {
+  background:
+    radial-gradient(
+      farthest-side,
+      transparent calc(100% - var(--ring) * 0.55),
+      rgb(255 255 255 / 10%) calc(100% - var(--ring) * 0.45),
+      transparent calc(100% - var(--ring) * 0.3)
+    ),
+    linear-gradient(150deg, #3b3d42 0%, #121316 38%, #08090a 62%, #26282c 100%);
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 35%));
+}
+
+.chrome .ring {
+  background:
+    radial-gradient(
+      farthest-side,
+      rgb(0 0 0 / 0%) calc(100% - var(--ring) * 0.85),
+      rgb(0 0 0 / 35%) calc(100% - var(--ring) * 0.7),
+      rgb(0 0 0 / 0%) calc(100% - var(--ring) * 0.5)
+    ),
+    conic-gradient(from 210deg, #f4f5f6, #8d9096, #fbfbfc, #6c6f75, #e6e8ea, #a3a6ab, #f4f5f6);
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 30%));
+}
+
+/* The handle: points down and to the right from the ring, like a magnifier held from the bottom right. */
+.arm {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: rotate(-45deg);
+}
+
+.neck,
+.grip {
+  position: absolute;
+  left: 0;
+  translate: -50% 0;
+}
+
+.neck {
+  top: calc(var(--d) / 2 + var(--ring) * 0.6);
+  width: max(8px, calc(var(--d) * 0.07));
+  height: calc(var(--d) * 0.2);
+}
+
+.grip {
+  top: calc(var(--d) / 2 + var(--ring) * 0.6 + var(--d) * 0.2);
+  width: max(12px, calc(var(--d) * 0.13));
+  height: calc(var(--d) * 0.75);
+  border-radius: 999px / calc(var(--d) * 0.05);
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 30%));
+}
+
+.black .neck {
+  background: linear-gradient(90deg, #2a2c30, #0c0d0f 55%, #1d1f22);
+}
+
+.black .grip {
+  background: linear-gradient(90deg, #32343a, #0f1012 45%, #050506 70%, #24262a);
+}
+
+.chrome .neck {
+  background: linear-gradient(90deg, #8b8e94, #fafbfc 35%, #9a9da2 60%, #e3e5e8 85%, #77797e);
+}
+
+.chrome .grip {
+  background: linear-gradient(90deg, #3b2418, #6e4630 30%, #2a170e 65%, #4e3020);
+  border-top: max(3px, calc(var(--d) * 0.025)) solid #cfd2d6;
+}

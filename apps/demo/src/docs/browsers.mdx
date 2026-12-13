@@ -1,0 +1,97 @@
+# Browser support
+
+|                                | Chromium | Firefox | Safari |
+| ------------------------------ | -------- | ------- | ------ |
+| Whole page (no scope)          | yes      | no      | no     |
+| Inside a scope                 | yes      | yes     | yes    |
+| Mirror mode (opt-in)           | no       | yes     | no     |
+| Reflections (WebGL2)           | yes      | yes     | yes    |
+
+Chromium means Chrome, Edge, Opera, Brave, Arc and other Blink browsers. Every browser on iOS and iPadOS is
+Safari underneath, whatever its name.
+
+## How the lens samples the page
+
+- **Backdrop mode** (Chromium only): `backdrop-filter: url(#filter)` on the lens itself. The lens can refract
+  anything behind it, and moving it costs almost nothing: no repaint, no re-raster.
+- **Scope mode** (every engine): `filter: url(#filter)` on the scope element. The lens refracts that element's
+  content only, and the whole scope repaints as the lens moves.
+
+Inside a scope, Chromium still uses backdrop mode, clipped to the scope's box, so the lens looks and behaves the
+same in every browser. Set `rendering: { mode: 'scope' }` to see exactly what Firefox and Safari users get; the
+[playground](/) has a switch for it.
+
+The engine is detected from the user agent. Feature detection can't be used here:
+`CSS.supports('backdrop-filter', 'url(#x)')` returns `true` in Firefox and Safari, which then draw nothing.
+
+```ts
+import { detectSupport } from '@mohanyin/diopter';
+
+const { engine, backdrop, scope, mirror, webgl2 } = detectSupport();
+```
+
+In DOM implementations that don't paint (jsdom, happy-dom), the lens is inert and calls
+`onUnsupported('no-svg-filters')`, so component tests keep working.
+
+## Scope mode's limits
+
+These apply in Firefox and Safari, and in Chromium when you force `mode: 'scope'`.
+
+- **Fixed elements inside the scope break.** A filter makes the scope the containing block of its
+  `position: fixed` descendants, so they scroll with it. Avoid `position: sticky` inside the scope too. Keep
+  fixed headers, toolbars and dialogs outside the scope.
+- **The image lags under fast scrolling.** With wheel or trackpad scrolling, the refracted image can trail the
+  page by a frame and appear to swim. A scope that doesn't scroll (like the playground's stage) avoids it.
+- **Safari's cost grows with the scope's size.** Safari repaints the whole scope as the lens moves. A scope about
+  one viewport in size runs smoothly; one five times taller drops to a few frames per second, and moving the lens
+  can leave stale patches. Diopter is best suited to small regions in Safari: an article column, a product image,
+  a hero section. Not a whole long page.
+- **A scrollable box inside the scope switches the effect off in Safari.** Safari silently drops the filter on an
+  element that contains a scroll container. That includes `overflow: auto` and `overflow: scroll`, and also
+  `overflow: hidden`, which creates a scroll container too. Use `overflow: clip` to clip without scrolling.
+  Contained-scroll layouts (an app shell where an inner element scrolls instead of the page) aren't supported in
+  v1.
+
+Diopter doesn't print warnings for these: they depend on your layout, not on how you call the library.
+
+## Firefox's mirror mode
+
+Firefox can also draw the scope's content into the lens with `-moz-element()`, which keeps fixed elements
+working:
+
+```ts
+createMagnifier({ preset: 'reading-glass', scope, rendering: { mode: 'mirror' } });
+```
+
+It's opt-in, with its own conditions:
+
+- the lens must sit outside the scope (the default container, `document.body`, is fine);
+- the scope needs an opaque background;
+- the lens's shadow only shows outside the glass.
+
+`rendering.mode` is read when the lens is created. To switch modes, re-create the lens; `<Magnifier>` does that
+for you when the prop changes.
+
+## Chromium's backdrop root
+
+In backdrop mode, an ancestor of the lens's container with `filter`, `opacity` below 1, `mask`, `clip-path`,
+`mix-blend-mode` or `backdrop-filter` confines the lens to that ancestor's content. Watch for page transitions
+that fade or blur a layout wrapper: they do this for as long as they run. Diopter warns about it in development.
+Mount the lens elsewhere with `container`, or move the effect off the ancestor.
+
+## Reflections
+
+Reflections, glints and the bright rim are drawn with WebGL2, one small context per lens. Without WebGL2 the lens
+still refracts, without reflections, and `lens.status.overlay` is `false`.
+
+## How the playground is built
+
+The [playground](/) follows these rules so every browser shows the lens at its best:
+
+- the stage is one viewport tall and never scrolls;
+- it clips with `overflow: clip`, never `hidden`;
+- nothing inside it is fixed, sticky or scrollable;
+- nothing animates by itself: the video plays only while its tab is open and the lens is on, and never on its own
+  under `prefers-reduced-motion: reduce`;
+- no ancestor of the stage or the lens has an `opacity`, `filter` or transform transition;
+- the controls sit outside the scope, so the lens can't magnify them (in any browser).

@@ -1,0 +1,365 @@
+/*
+ * Stage content. Rules (04-demo §3): nothing scrolls (overflow: clip, never hidden/auto), nothing is fixed or
+ * sticky, nothing animates. The page colours are fixed: this is "the paper under the lens", not UI chrome.
+ */
+.panel {
+  height: 100%;
+  overflow: clip;
+}
+
+/* ── Text ── */
+.text {
+  height: 100%;
+  overflow: clip;
+  background: #fffefb;
+  color: #191919;
+  padding: 20px 36px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: 4px 40px;
+}
+
+.text p {
+  margin: 0 0 0.6em;
+}
+
+.s72 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 400 72px / 1.05 var(--serif);
+  letter-spacing: -0.02em;
+}
+
+.serif {
+  font-family: var(--serif);
+}
+
+.sans {
+  font-family: var(--sans);
+}
+
+.s32 {
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 500;
+}
+
+.s18 {
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.s14 {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.s12 {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.s10 {
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.s8 {
+  font-size: 8px;
+  line-height: 1.3;
+}
+
+.s7 {
+  font-size: 7px;
+  line-height: 1.3;
+}
+
+.s6 {
+  font-size: 6px;
+  line-height: 1.3;
+}
+
+.fine {
+  grid-column: 1 / -1;
+  border-top: 1px solid #d8d4ca;
+  padding-top: 8px;
+  font-family: var(--sans);
+}
+
+.fine p {
+  margin: 0 0 3px;
+}
+
+.scripts {
+  font-size: 16px;
+}
+
+/* ── Photo ── */
+.photos {
+  height: 100%;
+  overflow: clip;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 6px;
+  padding: 6px;
+  background: #111;
+}
+
+.photo {
+  position: relative;
+  margin: 0;
+  min-height: 0;
+  overflow: clip;
+  background: #222;
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3px 8px;
+  font: 11px / 1.4 var(--sans);
+  color: #f2f2f2;
+  background: rgb(0 0 0 / 55%);
+}
+
+.big {
+  grid-row: 1 / -1;
+}
+
+/* ── Grid ── */
+.grid {
+  height: 100%;
+  overflow: clip;
+  background: #fff;
+  color: #000;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 14px;
+}
+
+.tile {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tileBody {
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid currentColor;
+}
+
+.tileBody > svg[width="100%"] {
+  display: block;
+}
+
+.tileLabel {
+  font: 11px / 1.2 var(--sans);
+  opacity: 0.75;
+}
+
+.wide {
+  grid-column: span 2;
+}
+
+.star {
+  grid-column: span 2;
+}
+
+.star .tileBody,
+.bars .tileBody,
+.ruler .tileBody {
+  border: 0;
+}
+
+.bars {
+  grid-column: span 1;
+}
+
+.ruler {
+  grid-column: 1 / -1;
+}
+
+.ruler .tileBody {
+  justify-content: flex-start;
+}
+
+/* ── Video ── */
+.video {
+  height: 100%;
+  overflow: clip;
+  background: #060606;
+  color: #e9e9e9;
+  display: grid;
+  /* The bar sits on top: the background picker floats over the stage's bottom edge. */
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+
+.videoBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  font: 12px / 1.4 var(--sans);
+}
+
+.videoBar button {
+  padding: 4px 14px;
+  border-radius: 6px;
+  border: 1px solid #555;
+  background: #1c1c1c;
+  color: #fff;
+  cursor: pointer;
+}
+
+/* ── Dark ── */
+.dark {
+  height: 100%;
+  overflow: clip;
+  background: #0c0c0c;
+  color: #e8e8e8;
+  padding: 20px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-rows: minmax(0, 1fr) 72px;
+  grid-template-areas:
+    "text charts"
+    "band band";
+  gap: 16px 28px;
+}
+
+.darkText {
+  grid-area: text;
+  min-height: 0;
+  overflow: clip;
+}
+
+.darkText h2 {
+  margin: 0 0 12px;
+}
+
+.darkText p {
+  margin: 0 0 0.6em;
+}
+
+.darkCharts {
+  grid-area: charts;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.gradient {
+  grid-area: band;
+  border-radius: 4px;
+  background:
+    linear-gradient(to bottom, transparent, #0c0c0c 95%),
+    linear-gradient(90deg, #ff2d55, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #5856d6, #af52de, #ff2d55);
+}
+
+/* ── Mixed ── */
+.mixed {
+  height: 100%;
+  overflow: clip;
+  background: #fbf8f1;
+  color: #1c1a17;
+  padding: 18px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 10px 24px;
+  font-family: var(--serif);
+}
+
+.masthead {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 3px double #1c1a17;
+  padding-bottom: 6px;
+  font: 600 12px / 1 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.mixedTitle {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 400 46px / 1.05 var(--serif);
+  letter-spacing: -0.015em;
+}
+
+.mixedPhoto {
+  min-height: 0;
+}
+
+.columns {
+  min-height: 0;
+  overflow: clip;
+  column-count: 2;
+  column-gap: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.columns p {
+  margin: 0 0 0.7em;
+}
+
+.dropcap {
+  float: left;
+  font-size: 50px;
+  line-height: 0.85;
+  padding: 4px 6px 0 0;
+}
+
+.pull {
+  margin: 0.4em 0 0.8em;
+  padding: 8px 0;
+  border-top: 1px solid #1c1a17;
+  border-bottom: 1px solid #1c1a17;
+  font-size: 20px;
+  font-style: italic;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.sidebar {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.sidebar .star {
+  grid-column: auto;
+}
