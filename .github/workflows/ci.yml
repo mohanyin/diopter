@@ -22,7 +22,9 @@ jobs:
       - run: pnpm test
       - run: pnpm size
       - run: pnpm --filter @mohanyin/diopter exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm e2e
+      # Firefox's startup GL probe needs an X display; headless without one it turns WebGL2 off, and the
+      # reflection overlay never starts. Playwright's own CI runs its Linux tests under xvfb-run the same way.
+      - run: xvfb-run -a pnpm e2e
 
   # The demo and docs site (04-demo §9): unit tests, then the Chromium smoke under vercel.json's CSP.
   # Its typecheck runs in `check` (pnpm -r typecheck).
